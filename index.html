@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zombie Survival: Wave Defense</title>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #050505; color: #eee; font-family: 'Courier New', Courier, monospace; user-select: none; }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: rgba(0,0,0,0.85); z-index: 10; backdrop-filter: blur(4px); }
+        .hidden { display: none !important; }
+        
+        h1 { color: #ff3333; text-shadow: 0 0 10px rgba(255,50,50,0.7); font-size: 3.5rem; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 4px; }
+        h2 { color: #ddd; font-weight: normal; margin-bottom: 30px; }
+        
+        button { background: #222; color: #fff; border: 2px solid #444; padding: 12px 24px; font-size: 1.2rem; cursor: pointer; margin: 10px; transition: all 0.2s; font-family: inherit; text-transform: uppercase; box-shadow: 0 4px 0 #000; }
+        button:hover { background: #333; border-color: #ff3333; color: #ff3333; transform: translateY(-2px); box-shadow: 0 6px 0 #000; }
+        button:active { transform: translateY(2px); box-shadow: 0 0px 0 #000; }
+        button:disabled { background: #111; color: #444; border-color: #222; cursor: not-allowed; box-shadow: none; transform: none; }
+
+        .big-btn { font-size: 1.5rem; padding: 15px 40px; background: #820000; border-color: #ff3333; }
+        .big-btn:hover { background: #b30000; }
+        
+        #hud { position: absolute; top: 0; left: 0; width: 100%; padding: 20px; box-sizing: border-box; z-index: 5; pointer-events: none; display: flex; justify-content: space-between; font-size: 1.1rem; background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent); }
+        .hud-top-left, .hud-top-right { display: flex; flex-direction: column; gap: 5px; }
+        .hud-stat { text-shadow: 2px 2px 2px #000; }
+        .hud-val { color: #ffd700; font-weight: bold; }
+        .hp-val { color: #ff3333; font-size: 1.3rem; }
+        #wave-status { font-size: 1.5rem; color: #fff; text-transform: uppercase; letter-spacing: 2px; }
+        
+        #reload-bar-container { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); width: 200px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid #444; }
+        #reload-bar-fill { width: 0%; height: 100%; background: #ffd700; transition: width 0.1s linear; }
+
+        #instructions { position: absolute; bottom: 10px; left: 10px; z-index: 5; color: #888; font-size: 0.8rem; pointer-events: none; text-shadow: 1px 1px 1px #000; }
+        
+        /* Shop & Menus */
+        .menu-container { background: #111; border: 2px solid #333; padding: 30px; max-width: 900px; width: 90%; max-height: 85%; overflow-y: auto; pointer-events: auto; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .menu-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 15px; }
+        .menu-header h2 { margin: 0; color: #ff3333; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+        .card { background: #1a1a1a; border: 1px solid #333; padding: 20px; display: flex; flex-direction: column; transition: border-color 0.2s; }
+        .card:hover { border-color: #555; }
+        .card h3 { margin: 0 0 10px 0; color: #fff; font-size: 1.2rem; display: flex; justify-content: space-between; }
+        .card-price { color: #ffd700; }
+        .card p { margin: 3px 0; font-size: 0.9rem; color: #aaa; }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 2px; }
+        .stat-lbl { color: #888; }
+        .stat-val { color: #ccc; }
+        .btn-buy { width: 100%; margin: 15px 0 0 0; background: #2e7d32; border-color: #1b5e20; box-shadow: 0 3px 0 #123d14; }
+        .btn-buy:hover { background: #388e3c; border-color: #fff; color: #fff; }
+        .btn-buy:active { box-shadow: 0 0px 0 #123d14; }
+        .btn-buy:disabled { background: #222; border-color: #333; color: #555; box-shadow: none; }
+        
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { background: #1a1a1a; border: 1px solid #333; padding: 10px 20px; cursor: pointer; color: #888; text-transform: uppercase; }
+        .tab.active { background: #333; color: #fff; border-color: #555; }
+
+        /* Settings */
+        .settings-row { display: flex; justify-content: space-between; margin: 15px 0; align-items: center; background: #1a1a1a; padding: 10px 15px; border: 1px solid #333; }
+        input[type="range"] { cursor: pointer; accent-color: #ff3333; width: 150px; }
+
+        /* Next Wave Popup */
+        #nextWavePopup { background: rgba(0,0,0,0.9); border: 2px solid #ff3333; padding: 40px; text-align: center; box-shadow: 0 0 30px rgba(255,51,51,0.3); }
+        #nextWavePopup h2 { color: #ff3333; font-size: 2.5rem; margin-top: 0; text-transform: uppercase; }
+        #nextWaveStats { margin-bottom: 30px; color: #ccc; font-size: 1.2rem; }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="hud-top-left">
+            <div class="hud-stat" id="wave-status">Wave <span id="ui-wave" class="hud-val">1</span></div>
+            <div class="hud-stat">Zombies: <span id="ui-zombies-left" class="hud-val">0</span></div>
+        </div>
+        <div class="hud-top-right" style="text-align: right;">
+            <div class="hud-stat">Health: <span id="ui-hp" class="hud-val hp-val">100</span></div>
+            <div class="hud-stat">Money: $<span id="ui-money" class="hud-val">0</span></div>
+            <div class="hud-stat"><span id="ui-weapon" class="hud-val">Pistol</span>: <span id="ui-ammo">15 / 15</span></div>
+        </div>
+    </div>
+    
+    <div id="reload-bar-container" class="hidden">
+        <div id="reload-bar-fill"></div>
+    </div>
+
+    <div id="instructions">
+        WASD: Move | Mouse: Aim/Shoot | R: Reload | B: Shop/Build | ESC: Settings
+    </div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="overlay">
+        <h1>ZOMBIE SURVIVAL</h1>
+        <h2>Procedural Wave Defense</h2>
+        <button class="big-btn" onclick="tryStartGame()">Initialize System</button>
+        <button onclick="toggleSettings()">Configuration</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="overlay hidden">
+        <h1 style="color: #550000; text-shadow: 0 0 10px #ff0000;">SYSTEM FAILURE</h1>
+        <p>Biometric signal lost. Survival sequence terminated.</p>
+        <p style="font-size: 1.5rem;">Survived <span id="finalWave" style="color: #ff3333; font-weight: bold;"></span> waves.</p>
+        <button class="big-btn" onclick="location.reload()">Reboot Sequence</button>
+    </div>
+
+    <!-- Next Wave Popup -->
+    <div id="nextWavePopup" class="overlay hidden">
+        <div class="menu-container" style="border-color: #ff3333; text-align: center;">
+            <h2>Horde Repelled</h2>
+            <div id="nextWaveStats">Wave <span id="inter-wave-num">1</span> complete.</div>
+            <p>Use the Terminal (B) to purchase armaments and construct defenses.</p>
+            <p>Ensure parameters are optimal before proceeding.</p>
+            <button class="big-btn" onclick="startNextWave()">Initiate Wave <span id="next-wave-num">2</span></button>
+        </div>
+    </div>
+
+    <!-- Settings Menu -->
+    <div id="settingsMenu" class="overlay hidden">
+        <div class="menu-container">
+            <div class="menu-header">
+                <h2>Configuration</h2>
+                <button onclick="toggleSettings()" style="margin:0; padding: 5px 15px;">X</button>
+            </div>
+            <div class="settings-row">
+                <label>Master Volume</label>
+                <input type="range" id="set-volume" min="0" max="100" value="70">
+            </div>
+            <div class="settings-row">
+                <label>Screen Shake</label>
+                <input type="range" id="set-shake" min="0" max="10" value="5">
+            </div>
+            <div class="settings-row">
+                <label>Gore Effects</label>
+                <input type="checkbox" id="set-particles" checked>
+            </div>
+            <div class="settings-row">
+                <label>Performance Mode (Less debris)</label>
+                <input type="checkbox" id="set-perf">
+            </div>
+            <div style="text-align: center; margin-top: 20px;">
+                <p style="color: #666; font-size: 0.8rem;">Sound requires user interaction to initialize.</p>
+                <button onclick="toggleSettings()" style="width: 100%;">Apply & Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop / Build Menu -->
+    <div id="shopMenu" class="overlay hidden">
+        <div class="menu-container">
+            <div class="menu-header">
+                <h2>Armament Terminal</h2>
+                <div>
+                    <span style="color:#888; margin-right: 10px;">Funds:</span>
+                    <span id="shop-money" class="hud-val" style="font-size: 1.2rem;">$0</span>
+                </div>
+            </div>
+            <div class="tabs">
+                <div id="tab-weapons" class="tab active" onclick="switchShopTab('weapons')">Weapons</div>
+                <div id="tab-build" class="tab" onclick="switchShopTab('build')">Defenses</div>
+            </div>
+            <div id="shop-weapons" class="grid">
+                <!-- Populated by JS -->
+            </div>
+            <div id="shop-build" class="grid hidden">
+                <!-- Populated by JS -->
+            </div>
+            <button onclick="toggleShop()" style="width: 100%; background: #444; border-color: #555; margin-top: 25px;">Exit Terminal</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+// --- AUDIO MANAGER ---
+const audioMgr = new (function() {
+    this.initialized = false;
+    this.ctx = null;
+    this.masterVolume = 0.7;
+    const BASE_PATH = './media/'; // Path to your github repo media folder locally
+
+    const sounds = {
+        ambient: { file: 'ambient.wav', loop: true, vol: 0.4 },
+        click: { file: 'commonpress.wav', vol: 0.5 },
+        zDamage: { files: ['damage1.wav', 'damage2.wav', 'damage3.wav'], vol: 0.6 },
+        pDamage: { files: ['playerdamage1.wav', 'playerdamage2.wav', 'playerdamage3.wav'], vol: 0.8 },
+        nextWaveBtn: { file: 'nextwave.wav', vol: 0.7 },
+        waveNotify: { file: 'wavenotification.wav', vol: 0.6 },
+        reloadFin: { file: 'reloadfinish.wav', vol: 0.6 },
+        shotgun: { file: 'shotgunblast.wav', vol: 0.8 },
+        smg: { file: 'smgfire.wav', vol: 0.4 },
+        pistol: { files: ['pistolshot1.wav', 'pistolshot2.wav', 'pistolshot3.wav'], vol: 0.5 }, // Renamed from pistolshot.wav for consistency
+        rifle: { files: ['riflefire1.wav', 'riflefire2.wav', 'riflefire3.wav'], vol: 0.6 }
+    };
+
+    const buffers = {};
+    const instances = {};
+
+    this.init = async function() {
+        if (this.initialized) return;
+        try {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.initialized = true;
+            console.log("Audio Context initialized.");
+            
+            // Pre-load critical sounds (optional, depends on perf needs)
+            // for (let key in sounds) { this.getBuffer(key); }
+            
+            this.playAmbient();
+        } catch (e) {
+            console.warn("Web Audio API not supported or blocked.", e);
+        }
+    };
+
+    async function loadFile(url) {
+        const response = await fetch(url);
+        const arrayBuffer = await response.arrayBuffer();
+        return arrayBuffer;
+    }
+
+    this.getBuffer = async function(key, index = null) {
+        if (!this.ctx) return null;
+        let sfx = sounds[key];
+        if (!sfx) return null;
+
+        let filename = sfx.files ? sfx.files[index ?? 0] : sfx.file;
+        let path = BASE_PATH + filename;
+        let cacheKey = key + (index !== null ? '_' + index : '');
+
+        if (buffers[cacheKey]) return buffers[cacheKey];
+
+        try {
+            const ab = await loadFile(path);
+            const buffer = await this.ctx.decodeAudioBuffer(ab);
+            buffers[cacheKey] = buffer;
+            return buffer;
+        } catch (e) {
+            console.error(`Failed to load audio: ${path}`, e);
+            return null;
+        }
+    };
+
+    this.play = async function(key, isVariant = false, variantIndex = 0) {
+        if (!this.initialized || !this.ctx) return;
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+
+        let sfx = sounds[key];
+        if (!sfx) return;
+
+        let index = isVariant ? variantIndex : (sfx.files ? Math.floor(Math.random() * sfx.files.length) : 0);
+        
+        const buffer = await this.getBuffer(key, index);
+        if (!buffer) return;
+
+        // For looping sounds (ambient), check if already playing
+        if (sfx.loop && instances[key]) return;
+
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = sfx.loop || false;
+
+        const gainNode = this.ctx.createGain();
+        gainNode.gain.value = (sfx.vol || 1) * this.masterVolume;
+
+        source.connect(gainNode);
+        gainNode.connect(this.ctx.destination);
+        source.start(0);
+
+        if (sfx.loop) {
+            instances[key] = { source, gainNode };
+        }
+    };
+
+    this.playAmbient = () => this.play('ambient');
+    this.playUI = () => this.play('click');
+    this.playZombieDamage = () => this.play('zDamage');
+    this.playPlayerDamage = () => this.play('pDamage');
+    this.playReloadFinish = () => this.play('reloadFin');
+    
+    this.playShoot = (type) => {
+        if (type === 'shotgun') this.play('shotgun');
+        else if (type === 'smg') this.play('smg');
+        else if (type === 'rifle' || type === 'lmg') this.play('rifle');
+        else this.play('pistol');
+    };
+
+    this.playNextWave = () => this.play('nextWaveBtn');
+    this.playWaveNotify = () => this.play('waveNotify');
+
+    this.setMasterVolume = function(val) {
+        this.masterVolume = val / 100;
+        // Update currently looping sounds
+        if (instances.ambient) {
+            instances.ambient.gainNode.gain.value = sounds.ambient.vol * this.masterVolume;
+        }
+    };
+})();
+
+// --- CONFIG & DATA ---
+const SETTINGS = {
+    shakeMultiplier: 5,
+    particlesEnabled: true,
+    performanceMode: false
+};
+
+// Graphics Constants for Drawing
+const COL_PLAYER = '#3292ff';
+const COL_PLAYER_ACCENT = '#fff';
+const COL_ZOMBIE_NORMAL = '#4aef54';
+const COL_ZOMBIE_FAST = '#ccff32';
+const COL_ZOMBIE_TANK = '#1a6f20';
+const COL_ZOMBIE_SPITTER = '#32ffff';
+const COL_BLOOD = '#990000';
+const COL_BULLET = '#fff';
+const COL_ENEMY_BULLET = '#32ffff';
+
+const WEAPONS = {
+    pistol: { id: 'pistol', name: 'Pistol C-14', category: 'Pistols', damage: 25, fireRate: 300, spread: 0.04, ammo: 15, reload: 1000, price: 0, auto: false, color: '#aaa', sound: 'pistol', purchased: true },
+    smg: { id: 'smg', name: 'SMG Viper', category: 'SMGs', damage: 18, fireRate: 90, spread: 0.12, ammo: 40, reload: 1500, price: 600, auto: true, color: '#66f', sound: 'smg', purchased: false },
+    shotgun: { id: 'shotgun', name: 'Breacher', category: 'Shotguns', damage: 20, fireRate: 900, spread: 0.35, ammo: 6, reload: 2200, price: 1300, auto: false, pellets: 7, color: '#f55', sound: 'shotgun', purchased: false },
+    ar: { id: 'ar', name: 'Rifle AG-4', category: 'Assault Rifles', damage: 40, fireRate: 140, spread: 0.07, ammo: 30, reload: 1900, price: 2500, auto: true, color: '#5f5', sound: 'rifle', purchased: false },
+    sniper: { id: 'sniper', name: 'Lance Rail', category: 'Rifles', damage: 150, fireRate: 1200, spread: 0.005, ammo: 5, reload: 2500, price: 3000, auto: false, pierce: true, color: '#c5f', sound: 'rifle', purchased: false },
+    lmg: { id: 'lmg', name: 'HMG Ogre', category: 'LMGs', damage: 35, fireRate: 100, spread: 0.18, ammo: 100, reload: 4500, price: 4500, auto: true, color: '#ff5', sound: 'rifle', purchased: false }
+};
+
+const STRUCTURES = {
+    woodWall: { id: 'woodWall', name: 'Barrier S', hp: 400, price: 50, color: '#8B4513', size: 40 },
+    stoneWall: { id: 'stoneWall', name: 'Barrier M', hp: 1200, price: 150, color: '#777', size: 40 },
+    metalWall: { id: 'metalWall', name: 'Fortress L', hp: 3500, price: 450, color: '#aaa', size: 40 }
+};
+
+const ZOMBIE_TYPES = [
+    { type: 'normal', hp: 100, speed: 1.6, damage: 10, color: COL_ZOMBIE_NORMAL, radius: 15, score: 10 },
+    { type: 'fast', hp: 60, speed: 3.8, damage: 5, color: COL_ZOMBIE_FAST, radius: 12, score: 15 },
+    { type: 'tank', hp: 500, speed: 0.9, damage: 25, color: COL_ZOMBIE_TANK, radius: 24, score: 50 },
+    { type: 'spitter', hp: 90, speed: 1.3, damage: 15, color: COL_ZOMBIE_SPITTER, radius: 14, score: 30, ranged: true }
+];
+
+// Wave config logic
+function getWaveConfig(wave) {
+    // Escalate difficulty purely based on wave number
+    return {
+        total: Math.floor(5 + wave * 3 * Math.pow(wave, 0.2)),
+        spawnRate: Math.max(250, 2000 - (wave * 100)),
+        types: [
+            { type: 0, weight: 100 }, // Normal always present
+            { type: 1, weight: wave > 2 ? Math.min(50, wave * 5) : 0 }, // Fast start wave 3
+            { type: 2, weight: wave > 5 ? Math.min(30, wave * 3) : 0 }, // Tank start wave 6
+            { type: 3, weight: wave > 7 ? Math.min(25, wave * 2) : 0 }  // Spitter start wave 8
+        ]
+    };
+}
+
+// --- CORE SETUP ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let width, height;
+
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    generateFloorTexture();
+}
+window.addEventListener('resize', resize);
+
+// --- GAME STATE ---
+let gameState = 'start'; // start, playing, interwave, shop, settings, gameover
+let currentWave = 0;
+let waveConfig = null;
+let zombiesSpawnedThisWave = 0;
+let zombiesKilledThisWave = 0;
+
+let lastTime = 0;
+let timeSurvived = 0;
+let screenShake = 0;
+let floorPattern;
+
+let keys = { w: false, a: false, s: false, d: false };
+let mouse = { x: 0, y: 0, down: false };
+
+let player = {
+    x: 0, y: 0, radius: 16, speed: 320, hp: 100, maxHp: 100, money: 0,
+    weapon: WEAPONS.pistol, ammo: 15, lastFire: 0, reloading: false, reloadTimer: 0, muzzleFlash: 0,
+    buildMode: false, selectedStructure: null
+};
+
+let bullets = [];
+let enemyBullets = [];
+let zombies = [];
+let particles = [];
+let splatters = []; // Persistent blood on floor
+let buildings = [];
+
+let spawnTimer = 0;
+
+// --- INITIALIZATION ---
+resize(); // Set initial size and generate floor
+
+function generateFloorTexture() {
+    // Prerender floor concrete grid
+    const sCanvas = document.createElement('canvas');
+    sCanvas.width = 100;
+    sCanvas.height = 100;
+    const sCtx = sCanvas.getContext('2d');
+    
+    sCtx.fillStyle = '#111';
+    sCtx.fillRect(0,0,100,100);
+    
+    // Scratches/Noise
+    sCtx.strokeStyle = '#181818';
+    sCtx.lineWidth = 1;
+    for(let i=0; i<10; i++) {
+        sCtx.beginPath();
+        sCtx.moveTo(Math.random()*100, Math.random()*100);
+        sCtx.lineTo(Math.random()*100, Math.random()*100);
+        sCtx.stroke();
+    }
+    
+    // Grid lines
+    sCtx.strokeStyle = '#050505';
+    sCtx.lineWidth = 2;
+    sCtx.strokeRect(0,0,100,100);
+    
+    floorPattern = ctx.createPattern(sCanvas, 'repeat');
+}
+
+// --- INPUT HANDLING ---
+const canInteractState = () => ['playing', 'interwave', 'shop', 'settings'].includes(gameState);
+
+window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if(keys.hasOwnProperty(k)) keys[k] = true;
+    
+    if(!canInteractState()) return;
+
+    if(k === 'r' && gameState === 'playing') reloadWeapon();
+    if(k === 'b') toggleShop();
+    if(k === 'escape') toggleSettings();
+});
+window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if(keys.hasOwnProperty(k)) keys[k] = false;
+});
+window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+window.addEventListener('mousedown', e => {
+    audioMgr.ctx?.resume(); // Resume context on click just in case
+    if(e.button === 0) {
+        mouse.down = true;
+        if(gameState === 'playing' && player.buildMode) placeStructure();
+    }
+});
+window.addEventListener('mouseup', e => {
+    if(e.button === 0) mouse.down = false;
+});
+
+// --- SETTINGS LISTENER ---
+document.getElementById('set-volume').addEventListener('input', e => audioMgr.setMasterVolume(e.target.value));
+document.getElementById('set-shake').addEventListener('input', e => SETTINGS.shakeMultiplier = e.target.value);
+document.getElementById('set-particles').addEventListener('change', e => SETTINGS.particlesEnabled = e.target.checked);
+document.getElementById('set-perf').addEventListener('change', e => SETTINGS.performanceMode = e.target.checked);
+
+// --- UI FUNCTIONS ---
+const ui = {
+    hp: document.getElementById('ui-hp'),
+    ammoContainer: document.getElementById('ui-ammo'),
+    money: document.getElementById('ui-money'),
+    weapon: document.getElementById('ui-weapon'),
+    wave: document.getElementById('ui-wave'),
+    zombiesLeft: document.getElementById('ui-zombies-left'),
+    reloadBar: document.getElementById('reload-bar-container'),
+    reloadFill: document.getElementById('reload-bar-fill'),
+    shopMoney: document.getElementById('shop-money')
+};
+
+function updateHUD() {
+    ui.hp.innerText = Math.max(0, Math.floor(player.hp));
+    ui.money.innerText = player.money;
+    ui.wave.innerText = currentWave;
+    
+    if (gameState === 'interwave') {
+        ui.zombiesLeft.innerText = "CLEAR";
+        ui.zombiesLeft.style.color = COL_ZOMBIE_NORMAL;
+    } else {
+        ui.zombiesLeft.innerText = waveConfig ? (waveConfig.total - zombiesKilledThisWave) : 0;
+        ui.zombiesLeft.style.color = '#fff';
+    }
+
+    if(player.buildMode) {
+        ui.weapon.innerText = "BUILDING";
+        ui.ammoContainer.innerText = player.selectedStructure.name;
+    } else {
+        ui.weapon.innerText = player.weapon.name;
+        if(player.reloading) {
+            ui.ammoContainer.innerText = "RELOADING";
+            ui.ammoContainer.style.color = "#ff8800";
+            ui.reloadBar.classList.remove('hidden');
+            let pct = 100 - (player.reloadTimer / player.weapon.reload * 100);
+            ui.reloadFill.style.width = pct + "%";
+        } else {
+            ui.ammoContainer.innerText = `${player.ammo} / ${player.weapon.ammo}`;
+            ui.ammoContainer.style.color = (player.ammo <= player.weapon.ammo * 0.2) ? "#ff3333" : "#ffd700";
+            ui.reloadBar.classList.add('hidden');
+        }
+    }
+}
+
+function tryStartGame() {
+    // Sound requires interaction to init, this button serves that purpose
+    audioMgr.init().then(() => {
+        audioMgr.playUI();
+        startGame();
+    });
+}
+
+function startGame() {
+    document.getElementById('startScreen').classList.add('hidden');
+    
+    // Reset Player State
+    player.x = width / 2;
+    player.y = height / 2;
+    player.hp = player.maxHp;
+    player.money = 100; // Starting money
+    player.weapon = WEAPONS.pistol;
+    player.ammo = player.weapon.ammo;
+    player.buildMode = false;
+    
+    // Clean arrays
+    bullets = [];
+    enemyBullets = [];
+    zombies = [];
+    particles = [];
+    buildings = [];
+    splatters = [];
+    
+    timeSurvived = 0;
+    currentWave = 0;
+    
+    lastTime = performance.now();
+    startInterwave(); // Start with prep phase
+}
+
+function gameOver() {
+    gameState = 'gameover';
+    audioMgr.ctx?.suspend(); // Stop ambient
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+    document.getElementById('finalWave').innerText = currentWave;
+}
+
+// --- WAVE LOGIC ---
+
+function startInterwave() {
+    gameState = 'interwave';
+    audioMgr.playWaveNotify();
+    
+    const popup = document.getElementById('nextWavePopup');
+    document.getElementById('inter-wave-num').innerText = currentWave;
+    document.getElementById('next-wave-num').innerText = currentWave + 1;
+    
+    if (currentWave === 0) {
+        document.querySelector('#nextWavePopup h2').innerText = "System Initialized";
+        document.getElementById('nextWaveStats').innerText = "First arrival imminent. Secure perimeter.";
+    } else {
+        document.querySelector('#nextWavePopup h2').innerText = "Horde Repelled";
+        document.getElementById('nextWaveStats').innerText = `Wave ${currentWave} complete. Biometrics stable.`;
+    }
+    
+    popup.classList.remove('hidden');
+    updateHUD();
+}
+
+function startNextWave() {
+    audioMgr.playNextWave();
+    document.getElementById('nextWavePopup').classList.add('hidden');
+    
+    if(document.getElementById('shopMenu').classList.contains('hidden') === false) {
+        toggleShop(); // Force close shop
+    }
+
+    currentWave++;
+    waveConfig = getWaveConfig(currentWave);
+    zombiesSpawnedThisWave = 0;
+    zombiesKilledThisWave = 0;
+    spawnTimer = 1000; // initial delay
+    
+    gameState = 'playing';
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+}
+
+// --- SHOP / BUILD SYSTEM ---
+function populateShop() {
+    const wContainer = document.getElementById('shop-weapons');
+    const bContainer = document.getElementById('shop-build');
+    wContainer.innerHTML = '';
+    bContainer.innerHTML = '';
+    ui.shopMoney.innerText = "$" + player.money;
+
+    // Weapons
+    Object.values(WEAPONS).forEach(w => {
+        const canAfford = player.money >= w.price;
+        const isEquipped = player.weapon.id === w.id;
+        
+        wContainer.innerHTML += `
+            <div class="card" style="border-top: 2px solid ${w.color}">
+                <h3>${w.name} <span class="card-price">${w.price > 0 && !w.purchased ? '$'+w.price : (w.purchased && !isEquipped ? 'OWNED' : '')}</span></h3>
+                <div class="stat-row"><span class="stat-lbl">Type</span><span class="stat-val">${w.category}</span></div>
+                <div class="stat-row"><span class="stat-lbl">Dmg/Pellet</span><span class="stat-val">${w.damage}${w.pellets ? 'x'+w.pellets:''}</span></div>
+                <div class="stat-row"><span class="stat-lbl">Capacity</span><span class="stat-val">${w.ammo}</span></div>
+                <div class="stat-row"><span class="stat-lbl">Fire</span><span class="stat-val">${w.auto ? 'Auto' : 'Semi'}</span></div>
+                <button class="btn-buy" ${(!canAfford && !w.purchased) || isEquipped ? 'disabled' : ''} onclick="buyWeapon('${w.id}')">
+                    ${isEquipped ? 'Equipped' : (w.purchased ? 'Equip' : 'Purchase')}
+                </button>
+            </div>
+        `;
+    });
+
+    // Structures
+    Object.values(STRUCTURES).forEach(s => {
+        const canAfford = player.money >= s.price;
+        bContainer.innerHTML += `
+            <div class="card" style="border-top: 2px solid ${s.color}">
+                <h3>${s.name} <span class="card-price">$${s.price}</span></h3>
+                <div class="stat-row"><span class="stat-lbl">Integrity</span><span class="stat-val">${s.hp}</span></div>
+                <button class="btn-buy" ${!canAfford ? 'disabled' : ''} onclick="equipBuild('${s.id}')">
+                    Construct
+                </button>
+            </div>
+        `;
+    });
+}
+
+function switchShopTab(tab) {
+    audioMgr.playUI();
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('shop-weapons').classList.add('hidden');
+    document.getElementById('shop-build').classList.add('hidden');
+    
+    if(tab === 'weapons') {
+        document.getElementById('tab-weapons').classList.add('active');
+        document.getElementById('shop-weapons').classList.remove('hidden');
+    } else {
+        document.getElementById('tab-build').classList.add('active');
+        document.getElementById('shop-build').classList.remove('hidden');
+    }
+}
+
+function toggleShop() {
+    if(gameState === 'start' || gameState === 'gameover') return;
+    audioMgr.playUI();
+    const menu = document.getElementById('shopMenu');
+    
+    if(menu.classList.contains('hidden')) {
+        player.oldState = gameState; // save to return to (playing or interwave)
+        gameState = 'shop';
+        populateShop();
+        menu.classList.remove('hidden');
+    } else {
+        menu.classList.add('hidden');
+        gameState = player.oldState || 'playing';
+        if (gameState === 'playing') {
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+    }
+}
+
+window.buyWeapon = function(id) {
+    audioMgr.playUI();
+    const w = WEAPONS[id];
+    if(player.weapon.id === id) return; // Already equipped
+
+    if(!w.purchased && player.money >= w.price) {
+        player.money -= w.price;
+        w.purchased = true;
+    }
+
+    if(w.purchased) {
+        player.weapon = w;
+        player.ammo = w.ammo;
+        player.reloading = false;
+        player.buildMode = false;
+        populateShop();
+        updateHUD();
+    }
+};
+
+window.equipBuild = function(id) {
+    audioMgr.playUI();
+    player.buildMode = true;
+    player.selectedStructure = STRUCTURES[id];
+    toggleShop();
+};
+
+function placeStructure() {
+    if(!player.buildMode || !player.selectedStructure) return;
+    const s = player.selectedStructure;
+    
+    // Snap to basic grid
+    const gridSize = s.size;
+    let bx = Math.floor(mouse.x / gridSize) * gridSize;
+    let by = Math.floor(mouse.y / gridSize) * gridSize;
+    
+    if(player.money < s.price) {
+        createFloatingText(mouse.x, mouse.y, "Insufficient Funds", "#ff3333");
+        audioMgr.playUI(); // use as error sound for now
+        return;
+    }
+
+    // Check collision with player
+    const rect = { x: bx, y: by, w: s.size, h: s.size };
+    if(circleRectCollide(player, rect)) return;
+
+    // Check collision with other buildings
+    for(let b of buildings) {
+        if(bx < b.x + b.w && bx + s.size > b.x && by < b.y + b.h && by + s.size > b.y) {
+            return; // Overlap
+        }
+    }
+
+    // Build
+    audioMgr.playUI(); // Place sound
+    player.money -= s.price;
+    buildings.push({
+        x: bx, y: by, w: s.size, h: s.size, hp: s.hp, maxHp: s.hp, color: s.color
+    });
+    
+    createParticles(bx + s.size/2, by + s.size/2, s.color, 15, 2);
+    if (gameState === 'playing') updateHUD(); // Only update immediately if playing
+}
+
+// --- CONFIG MENU ---
+function toggleSettings() {
+    audioMgr.playUI();
+    const menu = document.getElementById('settingsMenu');
+    if(menu.classList.contains('hidden')) {
+        if(gameState === 'playing' || gameState === 'interwave') {
+            player.oldStateSettings = gameState;
+            gameState = 'settings';
+        }
+        menu.classList.remove('hidden');
+    } else {
+        menu.classList.add('hidden');
+        if(player.oldStateSettings) {
+            gameState = player.oldStateSettings;
+            player.oldStateSettings = null;
+            if (gameState === 'playing') {
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            }
+        }
+    }
+}
+
+// --- COMBAT & MECHANICS ---
+function reloadWeapon() {
+    if(player.reloading || player.ammo === player.weapon.ammo || player.buildMode) return;
+    player.reloading = true;
+    player.reloadTimer = player.weapon.reload;
+}
+
+function shoot(currentTime) {
+    if(player.buildMode || player.reloading) return;
+    if(currentTime - player.lastFire < player.weapon.fireRate) return;
+    
+    if(player.ammo <= 0) {
+        reloadWeapon();
+        // audioMgr.play('empty'); // optional
+        return;
+    }
+
+    player.lastFire = currentTime;
+    player.ammo--;
+    player.muzzleFlash = 2; // frames to show flash
+    addScreenShake(SETTINGS.shakeMultiplier * (player.weapon.damage * (player.weapon.pellets || 1) / 15));
+    audioMgr.playShoot(player.weapon.sound);
+
+    const angleToMouse = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+    const pellets = player.weapon.pellets || 1;
+
+    for(let i=0; i<pellets; i++) {
+        const spreadOffset = (Math.random() - 0.5) * player.weapon.spread;
+        const finalAngle = angleToMouse + spreadOffset;
+        
+        bullets.push({
+            x: player.x + Math.cos(angleToMouse) * 20, // start at end of barrel
+            y: player.y + Math.sin(angleToMouse) * 20,
+            vx: Math.cos(finalAngle) * 1200,
+            vy: Math.sin(finalAngle) * 1200,
+            damage: player.weapon.damage,
+            pierce: player.weapon.pierce || false,
+            piercedZombies: new Set(),
+            life: 1.0 // for trails
+        });
+    }
+
+    if(player.ammo <= 0) reloadWeapon();
+}
+
+function addScreenShake(amount) {
+    screenShake = Math.min(screenShake + amount, 25);
+}
+
+function createSplat(x, y, color) {
+    if(!SETTINGS.particlesEnabled) return;
+    
+    // Draw directly to an offscreen canvas would be better for persistence, 
+    // but here we just manage an array for simplicity, capped for performance.
+    splatters.push({
+        x: x, y: y,
+        size: 5 + Math.random() * 20,
+        color: color,
+        angle: Math.random() * Math.PI * 2
+    });
+
+    let cap = SETTINGS.performanceMode ? 50 : 300;
+    if(splatters.length > cap) splatters.shift();
+}
+
+function createParticles(x, y, color, count, speedMult = 1, lifeBase = 0.5) {
+    if(!SETTINGS.particlesEnabled) return;
+    for(let i=0; i<count; i++) {
+        particles.push({
+            x: x, y: y,
+            vx: (Math.random() - 0.5) * 250 * speedMult,
+            vy: (Math.random() - 0.5) * 250 * speedMult,
+            life: Math.random() * lifeBase + lifeBase/2,
+            maxLife: Math.random() * lifeBase + lifeBase/2,
+            color: color,
+            size: Math.random() * 4 + 1
+        });
+    }
+}
+
+function createFloatingText(x, y, text, color) {
+    particles.push({
+        x: x, y: y, vx: 0, vy: -60, life: 1.2, maxLife: 1.2, color: color, text: text, size: 16
+    });
+}
+
+function spawnZombie() {
+    if (!waveConfig) return;
+
+    // Decide type based on weights
+    let totalWeight = waveConfig.types.reduce((sum, t) => sum + t.weight, 0);
+    let rand = Math.random() * totalWeight;
+    let typeIndex = 0;
+    let cumWeight = 0;
+    
+    for(let i=0; i<waveConfig.types.length; i++) {
+        cumWeight += waveConfig.types[i].weight;
+        if(rand <= cumWeight) { typeIndex = waveConfig.types[i].type; break; }
+    }
+
+    let selectedType = ZOMBIE_TYPES[typeIndex];
+
+    // Spawn edge logic (procedural outside viewport)
+    let x, y;
+    let buffer = 100;
+    if(Math.random() < 0.5) {
+        x = Math.random() < 0.5 ? -buffer : width + buffer;
+        y = Math.random() * (height + buffer*2) - buffer;
+    } else {
+        x = Math.random() * (width + buffer*2) - buffer;
+        y = Math.random() < 0.5 ? -buffer : height + buffer;
+    }
+
+    zombies.push({
+        ...selectedType,
+        hp: selectedType.hp,
+        maxHp: selectedType.hp,
+        // slight speed variation so they don't stack perfectly
+        speed: selectedType.speed * (0.9 + Math.random() * 0.2), 
+        x: x, y: y,
+        lastAttack: 0,
+        vx: 0, vy: 0,
+        rot: 0
+    });
+    
+    zombiesSpawnedThisWave++;
+}
+
+// --- MATH / COLLISION HELPERS ---
+function circleRectCollide(circle, rect) {
+    let testX = circle.x;
+    let testY = circle.y;
+
+    if (circle.x < rect.x) testX = rect.x;
+    else if (circle.x > rect.x + rect.w) testX = rect.x + rect.w;
+    
+    if (circle.y < rect.y) testY = rect.y;
+    else if (circle.y > rect.y + rect.h) testY = rect.y + rect.h;
+
+    let distX = circle.x - testX;
+    let distY = circle.y - testY;
+    return (distX*distX + distY*distY) < (circle.radius*circle.radius);
+}
+
+function circleCircleCollide(c1, c2) {
+    let dx = c1.x - c2.x;
+    let dy = c1.y - c2.y;
+    // optimizing by not doing sqrt
+    let distSq = dx*dx + dy*dy;
+    let rSum = c1.radius + c2.radius;
+    return distSq < (rSum * rSum);
+}
+
+// --- MAIN UPDATE LOOP ---
+function update(dt, currentTime) {
+    timeSurvived += dt;
+    
+    // Player Input & Movement
+    let pdx = 0, pdy = 0;
+    if(keys.w) pdy -= 1;
+    if(keys.s) pdy += 1;
+    if(keys.a) pdx -= 1;
+    if(keys.d) pdx += 1;
+    
+    if(pdx !== 0 || pdy !== 0) {
+        let len = Math.sqrt(pdx*pdx + pdy*pdy);
+        player.x += (pdx/len) * player.speed * dt;
+        player.y += (pdy/len) * player.speed * dt;
+    }
+    
+    // Bounds check player
+    player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
+    player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
+
+    // Reloading
+    if(player.reloading) {
+        player.reloadTimer -= dt * 1000;
+        if(player.reloadTimer <= 0) {
+            player.reloading = false;
+            player.ammo = player.weapon.ammo;
+            audioMgr.playReloadFinish();
+        }
+    }
+
+    if (player.muzzleFlash > 0) player.muzzleFlash--;
+
+    // Shooting
+    if(mouse.down) {
+        if(player.weapon.auto) shoot(currentTime);
+        // Semi handles click in mousedown, but this allows holding at max fire rate
+        else if (currentTime - player.lastFire > player.weapon.fireRate) shoot(currentTime); 
+    }
+    
+    // Wave Spawning Logic
+    if (zombiesSpawnedThisWave < waveConfig.total) {
+        spawnTimer -= dt * 1000;
+        if(spawnTimer <= 0) {
+            spawnZombie();
+            spawnTimer = waveConfig.spawnRate * (0.8 + Math.random() * 0.4); // Randomize timing slightly
+        }
+    } else if (zombiesKilledThisWave >= waveConfig.total) {
+        // Wave over!
+        endWave();
+        return; // Stop processing this frame
+    }
+
+    // Update Bullets
+    for(let i = bullets.length - 1; i >= 0; i--) {
+        let b = bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt * 2; // trail life
+        
+        // Bounds cull
+        if(b.x < -100 || b.x > width+100 || b.y < -100 || b.y > height+100) {
+            bullets.splice(i, 1);
+            continue;
+        }
+
+        // Bullet vs Buildings
+        let hitBuilding = false;
+        for(let build of buildings) {
+            if(b.x > build.x && b.x < build.x + build.w && b.y > build.y && b.y < build.y + build.h) {
+                createParticles(b.x, b.y, '#fff', 3, 0.5, 0.2);
+                bullets.splice(i, 1);
+                hitBuilding = true;
+                break;
+            }
+        }
+        if(hitBuilding) continue;
+
+        // Bullet vs Zombies
+        for(let j = zombies.length - 1; j >= 0; j--) {
+            let z = zombies[j];
+            let dx = b.x - z.x;
+            let dy = b.y - z.y;
+            if((dx*dx + dy*dy) < z.radius*z.radius) {
+                if(b.pierce) {
+                    if(b.piercedZombies.has(z)) continue;
+                    b.piercedZombies.add(z);
+                }
+                
+                z.hp -= b.damage;
+                createParticles(b.x, b.y, COL_BLOOD, SETTINGS.performanceMode ? 3 : 8, 1.5, 0.3);
+                audioMgr.playZombieDamage();
+                
+                if(z.hp <= 0) {
+                    player.money += z.score;
+                    createSplat(z.x, z.y, COL_BLOOD);
+                    createFloatingText(z.x, z.y, `+$${z.score}`, '#ffd700');
+                    createParticles(z.x, z.y, z.color, SETTINGS.performanceMode ? 5 : 15, 1.2, 0.5);
+                    zombies.splice(j, 1);
+                    zombiesKilledThisWave++;
+                }
+                
+                if(!b.pierce) {
+                    bullets.splice(i, 1);
+                    break; 
+                }
+            }
+        }
+    }
+
+    // Enemy Bullets (Spitter)
+    for(let i = enemyBullets.length - 1; i >= 0; i--) {
+        let b = enemyBullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        
+        if(b.x < -50 || b.x > width+50 || b.y < -50 || b.y > height+50) { enemyBullets.splice(i, 1); continue; }
+        
+        // vs Player
+        let dx = b.x - player.x; let dy = b.y - player.y;
+        if((dx*dx + dy*dy) < player.radius*player.radius) {
+            damagePlayer(b.damage);
+            createParticles(player.x, player.y, COL_ENEMY_BULLET, 8, 1, 0.4);
+            enemyBullets.splice(i, 1);
+            continue;
+        }
+
+        // vs Buildings
+        let hitBuild = false;
+        for(let build of buildings) {
+            if(b.x > build.x && b.x < build.x + build.w && b.y > build.y && b.y < build.y + build.h) {
+                damageBuilding(build, b.damage);
+                createParticles(b.x, b.y, COL_ENEMY_BULLET, 5, 0.8, 0.3);
+                enemyBullets.splice(i, 1);
+                hitBuild = true;
+                break;
+            }
+        }
+    }
+
+    // Update Zombies (AI & Movement)
+    // Create spatial grid for optimization in high count scenarios? 
+    // Not needed for prototype, naive O(N^2) for avoidance is ok for < 100 zombies.
+    let zombiesArray = [...zombies]; // snapshot for avoidance loop
+
+    for(let i = zombies.length - 1; i >= 0; i--) {
+        let z = zombies[i];
+        let dx = player.x - z.x;
+        let dy = player.y - z.y;
+        let distSq = dx*dx + dy*dy;
+        let dist = Math.sqrt(distSq);
+        
+        z.rot = Math.atan2(dy, dx); // Look at player
+
+        // Ranged logic
+        if(z.ranged && dist < 350) {
+            if(currentTime - z.lastAttack > 2500) {
+                z.lastAttack = currentTime;
+                // create enemy bullet
+                enemyBullets.push({
+                    x: z.x + Math.cos(z.rot)*z.radius, y: z.y + Math.sin(z.rot)*z.radius,
+                    vx: Math.cos(z.rot) * 400, vy: Math.sin(z.rot) * 400,
+                    damage: z.damage
+                });
+                createParticles(z.x, z.y, COL_ENEMY_BULLET, 5, 0.5, 0.2);
+            }
+            // Spitters don't move when close enough to spit
+            continue; 
+        }
+
+        // Movement toward player
+        let moveX = (dx / dist) * z.speed * dt;
+        let moveY = (dy / dist) * z.speed * dt;
+
+        // Zombie vs Zombie avoidance (separation)
+        let ax=0, ay=0;
+        for(let other of zombiesArray) {
+            if(z === other) continue;
+            let ox = z.x - other.x;
+            let oy = z.y - other.y;
+            let oDistSq = ox*ox + oy*oy;
+            let minDist = z.radius + other.radius + 5;
+            if (oDistSq < minDist * minDist) {
+                let oDist = Math.sqrt(oDistSq) || 1;
+                ax += (ox/oDist);
+                ay += (oy/oDist);
+            }
+        }
+        // Apply separation force
+        let sepPower = 30 * dt;
+        moveX += ax * sepPower;
+        moveY += ay * sepPower;
+
+        // Collision with Buildings - Attack if blocked
+        let hittingBuilding = false;
+        let testCircle = { x: z.x + moveX, y: z.y + moveY, radius: z.radius };
+        
+        for(let build of buildings) {
+            if(circleRectCollide(testCircle, build)) {
+                hittingBuilding = true;
+                // Attack building
+                if(currentTime - z.lastAttack > 1200) {
+                    z.lastAttack = currentTime;
+                    damageBuilding(build, z.damage);
+                    createParticles(z.x + (Math.random()-0.5)*10, z.y + (Math.random()-0.5)*10, build.color, 3, 0.5, 0.2);
+                }
+                break; 
+            }
+        }
+
+        if(!hittingBuilding) {
+            z.x += moveX;
+            z.y += moveY;
+        }
+
+        // Zombie vs Player melee damage
+        if(distSq < (z.radius + player.radius)*(z.radius + player.radius)) {
+            if(currentTime - z.lastAttack > 1000) {
+                z.lastAttack = currentTime;
+                damagePlayer(z.damage);
+            }
+        }
+    }
+
+    // Building cleanup
+    for(let i=buildings.length-1; i>=0; i--) {
+        if(buildings[i].hp <= 0) {
+             const b = buildings[i];
+             createParticles(b.x + b.w/2, b.y + b.h/2, b.color, 20, 1, 0.8);
+             buildings.splice(i, 1);
+        }
+    }
+
+    // Particles Update
+    for(let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if(p.life <= 0) particles.splice(i, 1);
+    }
+    
+    // Screen shake decay
+    if(screenShake > 0) screenShake *= 0.85;
+    if(screenShake < 0.2) screenShake = 0;
+
+    updateHUD();
+}
+
+function damagePlayer(amount) {
+    player.hp -= amount;
+    addScreenShake(12);
+    audioMgr.playPlayerDamage();
+    createParticles(player.x, player.y, COL_BLOOD, 12, 1.2, 0.5);
+    if(player.hp <= 0) {
+        player.hp = 0;
+        gameOver();
+    }
+}
+
+function damageBuilding(build, amount) {
+    build.hp -= amount;
+    // create damage visual?
+}
+
+function endWave() {
+    // Only proceed to interwave if we are currently playing.
+    // Toggling shop, settings, etc., shouldn't trigger wave end again.
+    if (gameState === 'playing') {
+        audioMgr.playWaveNotify();
+        gameState = 'interwave'; // Stop update loop
+        startInterwave();
+    }
+}
+
+// --- RENDER LOOP (Improved Graphics) ---
+function render() {
+    ctx.save();
+    
+    // 1. Background (cached pattern)
+    ctx.fillStyle = floorPattern || '#111';
+    ctx.fillRect(0, 0, width, height);
+
+    if(screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    // Add glowing light effect from center (vignette)
+    const gradient = ctx.createRadialGradient(width/2, height/2, 0, width/2, height/2, width);
+    gradient.addColorStop(0, 'transparent');
+    gradient.addColorStop(1, 'rgba(0,0,0,0.7)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,width,height);
+
+    // 2. Persistent Floor splatters
+    for(let s of splatters) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.angle);
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = 0.3; // subtle
+        ctx.beginPath();
+        // create irregular shape
+        ctx.moveTo(s.size, 0);
+        for(let i=1; i<6; i++) {
+             let a = i * (Math.PI*2/6);
+             let r = s.size * (0.6 + Math.random()*0.4);
+             ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+    ctx.globalAlpha = 1.0;
+
+    // 3. Draw Buildings
+    for(let b of buildings) {
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(b.x + 4, b.y + 4, b.w, b.h);
+        
+        // Base
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        
+        // Highlights/Texture (bevel effect)
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x+1, b.y+1, b.w-2, b.h-2);
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+        ctx.strokeRect(b.x+3, b.y+3, b.w-6, b.h-6);
+        
+        // Damage cracks
+        if(b.hp < b.maxHp) {
+            ctx.strokeStyle = `rgba(0,0,0,${0.2 + (1 - b.hp/b.maxHp)*0.6})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            let seed = b.hp; // crude deterministic seed
+            for(let i=0; i<3 + (1-b.hp/b.maxHp)*5; i++) {
+                ctx.moveTo(b.x + Math.sin(seed+i)*b.w/2 + b.w/2, b.y + Math.cos(seed*i)*b.h/2 + b.h/2);
+                ctx.lineTo(b.x + Math.cos(seed+i)*b.w, b.y + Math.sin(seed*i)*b.h);
+            }
+            ctx.stroke();
+        }
+    }
+
+    // Build Mode Preview
+    if(player.buildMode && player.selectedStructure) {
+        let s = player.selectedStructure;
+        let bx = Math.floor(mouse.x / s.size) * s.size;
+        let by = Math.floor(mouse.y / s.size) * s.size;
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = 0.3;
+        ctx.fillRect(bx, by, s.size, s.size);
+        ctx.globalAlpha = 1.0;
+        ctx.strokeStyle = player.money >= s.price ? '#0f0' : '#f00';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, s.size, s.size);
+    }
+
+    // 4. Draw Zombies
+    for(let z of zombies) {
+        ctx.save();
+        ctx.translate(z.x, z.y);
+        
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath(); ctx.arc(2, 2, z.radius, 0, Math.PI*2); ctx.fill();
+
+        ctx.rotate(z.rot);
+        
+        // Body (Gradient for better look)
+        let grad = ctx.createRadialGradient(0,0,0, 0,0, z.radius);
+        grad.addColorStop(0, z.color);
+        grad.addColorStop(1, adjustColor(z.color, -40)); // darken edges
+        
+        ctx.beginPath();
+        ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        
+        // Face Detail (simple eyes indicating forward)
+        ctx.fillStyle = z.ranged ? '#fff' : '#000';
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath(); ctx.arc(z.radius*0.5, -z.radius*0.3, 2, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(z.radius*0.5, z.radius*0.3, 2, 0, Math.PI*2); ctx.fill();
+        
+        ctx.restore();
+    }
+
+    // 5. Draw Player
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.arc(3, 3, player.radius, 0, Math.PI*2); ctx.fill();
+
+    // Body (Gradient)
+    let pGrad = ctx.createRadialGradient(0,0,0, 0,0, player.radius);
+    pGrad.addColorStop(0, COL_PLAYER_ACCENT);
+    pGrad.addColorStop(0.3, COL_PLAYER);
+    pGrad.addColorStop(1, adjustColor(COL_PLAYER, -50));
+    
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = pGrad;
+    ctx.fill();
+    
+    // Armor outline
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.3;
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+
+    // Direction (Aim) - Look toward mouse
+    let aimAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+    ctx.rotate(aimAngle);
+    
+    // Gun body
+    ctx.fillStyle = player.buildMode ? '#444' : (player.weapon.color || '#333');
+    ctx.fillRect(10, -3, 15, 6); // barrel
+    ctx.fillStyle = '#111'; // handle base
+    ctx.fillRect(8, -4, 4, 8);
+
+    // Muzzle Flash
+    if(player.muzzleFlash > 0 && !player.buildMode) {
+        const fGrad = ctx.createRadialGradient(25, 0, 0, 25, 0, 15);
+        fGrad.addColorStop(0, '#fff');
+        fGrad.addColorStop(0.4, '#ff0');
+        fGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = fGrad;
+        ctx.beginPath(); ctx.arc(25, 0, 15, 0, Math.PI*2); ctx.fill();
+        
+        // Dynamic light on player
+        ctx.fillStyle = 'rgba(255,255,200,0.3)';
+        ctx.beginPath(); ctx.arc(0, 0, player.radius+5, 0, Math.PI*2); ctx.fill();
+    }
+
+    ctx.restore();
+
+    // 6. Projectiles
+    // Player Bullets with trails
+    for(let b of bullets) {
+        ctx.globalAlpha = b.life * 0.5;
+        ctx.strokeStyle = COL_BULLET;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - b.vx*0.02, b.y - b.vy*0.02); // short trail
+        ctx.stroke();
+        
+        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = COL_BULLET;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 2, 0, Math.PI*2); ctx.fill();
+    }
+    
+    // Enemy Bullets (Spit)
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = COL_ENEMY_BULLET;
+    ctx.fillStyle = COL_ENEMY_BULLET;
+    for(let b of enemyBullets) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 4, 0, Math.PI*2);
+        ctx.fill();
+    }
+    ctx.shadowBlur = 0; // Reset
+
+    // 7. Draw Particles & Floating Text
+    for(let p of particles) {
+        if(p.text) {
+            ctx.globalAlpha = p.life / p.maxLife; // Fade out
+            ctx.fillStyle = p.color;
+            ctx.font = `bold ${p.size}px Courier New`;
+            ctx.fillText(p.text, p.x, p.y);
+        } else {
+            ctx.globalAlpha = p.life / p.maxLife;
+            ctx.fillStyle = p.color;
+            // Draw as squares or circles based on speed?
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+    }
+    ctx.globalAlpha = 1.0;
+
+    // 8. Visual Post-Processing (CRT/Noise effect lightly?)
+    // skip for perf
+
+    ctx.restore(); // Restore shake
+}
+
+// Helper to darken/lighten hex colors procedurally
+function adjustColor(hex, amount) {
+    return '#' + hex.replace(/^#/, '').replace(/../g, hex => ('0' + Math.min(255, Math.max(0, parseInt(hex, 16) + amount)).toString(16)).slice(-2));
+}
+
+// --- GAME LOOP ---
+function gameLoop(currentTime) {
+    if(gameState !== 'playing') return; // Pause loop logic if in menus/interwave
+    
+    let dt = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+    if(dt > 0.1) dt = 0.1; // Cap dt to prevent physics spikes
+    
+    update(dt, currentTime);
+    render();
+    
+    requestAnimationFrame(gameLoop);
+}
+
+// Display starting screen state
+render();
+updateHUD();
+
+</script>
+</body>
+</html>
